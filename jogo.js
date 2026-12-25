@@ -12,14 +12,15 @@ const embaralha = l => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { co
 const CHAVE = 'impostor-v1', MIN = 3, MAX = 20, MIN_PALAVRAS = 5;
 const padrao = () => ({
   jogadores: [1, 2, 3, 4].map(id => ({ id, nome: '', pontos: 0 })), impostores: 1, dica: 'dica', tempo: 5,
-  modo: 'varios', varios: ['biblia', 'filmes', 'comidas'], um: 'biblia', meus: [], usadas: {}, r: null });
+  modo: 'varios', fora: [], um: 'biblia', meus: [], usadas: {}, r: null });
 let S = padrao();
 try { S = { ...S, ...JSON.parse(localStorage.getItem(CHAVE) || '{}') } } catch {}
+if (S.r?.v !== 2) S.r = null; // rodada guardada por uma versão antiga
 const salva = () => { try { localStorage.setItem(CHAVE, JSON.stringify(S)) } catch {} };
 
 let onde = 'inicio', relogio = 0, som, trava;
 const temas = () => [...S.meus.map(t => ({ ...t, meu: true, icone: 'pencil', palavras: t.palavras.map(p => ({ p })) })), ...TEMAS];
-const escolhidos = () => temas().filter(t => S.modo === 'um' ? t.id === S.um : S.varios.includes(t.id));
+const escolhidos = () => temas().filter(t => S.modo === 'um' ? t.id === S.um : !S.fora.includes(t.id));
 const maxImp = () => Math.max(1, Math.floor((S.jogadores.length - 1) / 2));
 const nome = i => S.jogadores[i].nome.trim() || `Jogador ${i + 1}`;
 
@@ -49,8 +50,8 @@ preparo: () => {
 <button class="claro" style="background:#f2e2d0" data-a="mais" ${S.jogadores.length >= MAX ? 'disabled' : ''}>Adicionar jogador</button></div>
 <h2>Tema</h2>
 <div class="seg" style="color:var(--tinta)">${[['varios', 'Misturar temas'], ['um', 'Um tema só']].map(([v, t]) => `<button data-a="modo" data-v="${v}" aria-pressed="${S.modo === v}">${t}</button>`).join('')}</div>
-${S.modo === 'varios' ? `<div class="linha"><button class="leve" data-a="todos">Marcar todos</button><button class="leve" data-a="limpa">Desmarcar</button></div>` : ''}
-<div class="temas"><div><button class="tema novo" data-a="cria">${ic('plus')}<span>Criar tema<br><small>Digite suas palavras</small></span></button></div>${temas().map(t => `<div><button class="tema" data-a="tema" data-v="${esc(t.id)}" aria-pressed="${S.modo === 'um' ? S.um === t.id : S.varios.includes(t.id)}">${ic(t.icone)}<span>${esc(t.nome)}<br><small>${t.palavras.length} palavras</small></span></button>${t.meu ? `<button class="ic edita" data-a="edita" data-v="${esc(t.id)}" aria-label="Editar ${esc(t.nome)}">${ic('settings-2')}</button>` : ''}</div>`).join('')}</div>
+${S.modo === 'varios' ? `<p>${n === temas().length ? 'Todos os temas entram. Toque nos que você não quer.' : `${n} de ${temas().length} temas na mistura. Toque para tirar ou devolver.`}</p><div class="linha"><button class="leve" data-a="todos">Incluir todos</button><button class="leve" data-a="limpa">Tirar todos</button></div>` : ''}
+<div class="temas"><div><button class="tema novo" data-a="cria">${ic('plus')}<span>Criar tema<br><small>Digite suas palavras</small></span></button></div>${temas().map(t => `<div><button class="tema" data-a="tema" data-v="${esc(t.id)}" aria-pressed="${escolhidos().some(e => e.id === t.id)}">${ic(t.icone)}<span>${esc(t.nome)}<br><small>${S.modo === 'varios' && S.fora.includes(t.id) ? 'Fora' : t.palavras.length + ' palavras'}</small></span></button>${t.meu ? `<button class="ic edita" data-a="edita" data-v="${esc(t.id)}" aria-label="Editar ${esc(t.nome)}">${ic('settings-2')}</button>` : ''}</div>`).join('')}</div>
 <div class="painel"><h2>Regras</h2>
 ${mi > 1 ? `<div><p>Impostores</p><div class="seg">${Array.from({ length: Math.min(mi, 5) }, (_, i) => i + 1).map(v => `<button data-a="imp" data-v="${v}" aria-pressed="${Math.min(S.impostores, mi) === v}">${v}</button>`).join('')}</div></div>` : `<p class="nota">1 impostor. A partir de 5 jogadores dá para ter mais.</p>`}
 <div><p>O impostor recebe</p><div class="seg">${[['nada', 'Nada'], ['tema', 'O tema'], ['dica', 'Tema e dica']].map(([v, t]) => `<button data-a="dica" data-v="${v}" aria-pressed="${S.dica === v}">${t}</button>`).join('')}</div></div>
@@ -63,27 +64,46 @@ passa: () => { const r = S.r, i = r.vez; return `<section class="tela">${topo(`$
 <div class="pe"><button class="ir" id="vi" data-a="proximo" disabled>${i + 1 < r.ordem ? `Passar para ${esc(nome(i + 1))}` : 'Todos já viram'}</button></div></section>` },
 
 conversa: () => { const r = S.r; return `<section class="tela">${topo('Hora das dicas')}
-<div class="meio"><h1>${esc(nome(r.primeiro))} começa</h1><p>Cada um diz uma palavra ligada ao segredo, seguindo a roda. ${r.imp.length > 1 ? `Há ${r.imp.length} impostores.` : 'Há 1 impostor.'}</p>
+<div class="meio"><h1>${esc(nome(r.primeiro))} começa</h1><p>Cada um diz uma palavra ligada ao segredo, seguindo a roda. O impostor só pode chutar a palavra agora, antes da votação. ${r.imp.length > 1 ? `Há ${r.imp.length} impostores.` : 'Há 1 impostor.'}</p>
 ${S.tempo ? `<div class="tempo" id="tempo" role="timer">${relogioTxt()}</div><button class="claro" data-a="pausa">${r.fim ? 'Pausar' : 'Continuar'}</button>` : ''}</div>
-<div class="pe"><button class="ir" data-a="votar">Ir para a votação</button><button class="leve" data-a="novapalavra">Sortear outra palavra</button></div></section>` },
+<div class="pe"><button class="ir" data-a="votar">Ir para a votação</button><button class="claro" data-a="chutar">Impostor quer chutar</button><button class="leve" data-a="novapalavra">Sortear outra palavra</button></div></section>` },
 
-voto: () => { const r = S.r, q = r.imp.length; return `<section class="tela">${topo('Votação')}
-<div><h1>Quem é o impostor?</h1><p style="margin-top:8px">No três, todos apontam para alguém. Marque ${q > 1 ? `os ${q} mais votados` : 'o mais votado'}.</p></div>
-<div class="votos">${S.jogadores.map((_, i) => `<button data-a="suspeito" data-v="${i}" aria-pressed="${r.votos.includes(i)}">${boneco(i)}${esc(nome(i))}</button>`).join('')}</div>
-<div class="pe"><button class="ir" data-a="revela" ${r.votos.length === q ? '' : 'disabled'}>Revelar</button></div></section>` },
+chute: () => { const c = S.r.chute; return c == null ? `<section class="tela">${topo('Chute do impostor')}
+<div><h1>Quem vai chutar?</h1><p style="margin-top:8px">O impostor se revela e tem uma única chance. Errou, o grupo vence.</p></div>${grade('chuta', S.jogadores.map((_, i) => i))}
+<div class="pe"><button class="claro" data-a="volta">Voltar para a roda</button></div></section>`
+: `<section class="tela">${topo('Chute do impostor')}<div class="meio"><h1>${esc(nome(c))} é impostor!</h1>${fila([c])}<p>Diga a palavra em voz alta. O grupo confirma: acertou?</p></div>
+<div class="pe"><button class="ir" data-a="julga" data-v="chutou">Acertou</button><button class="claro" data-a="julga" data-v="errou">Errou</button></div></section>` },
 
-chance: () => { const v = S.r.imp.length > 1; return `<section class="tela">${topo('Revelação')}
-<div class="meio"><h1>${v ? 'Pegaram os impostores!' : 'Pegaram o impostor!'}</h1>${fila()}<p>Última chance: ${v ? 'eles podem' : 'o impostor pode'} dizer em voz alta qual era a palavra. Acertou?</p></div>
-<div class="pe"><button class="ir" data-a="fecha" data-v="grupo">Errou, o grupo vence</button><button class="claro" data-a="fecha" data-v="imp">Acertou, vitória do impostor</button></div></section>` },
+voto: () => { const r = S.r, i = r.votos.length, n = r.ordem; return `<section class="tela">${topo(`Voto ${i + 1} de ${n}`)}
+<div><h1>${esc(nome(i))}, quem é o impostor?</h1><p style="margin-top:8px">Vote em segredo e passe o celular.</p></div>
+${grade('marca', S.jogadores.map((_, k) => k).filter(k => k !== i), r.marca)}
+<div class="pe"><button class="ir" data-a="confirma" ${r.marca == null ? 'disabled' : ''}>${i + 1 < n ? `Votar e passar para ${esc(nome(i + 1))}` : 'Votar e revelar'}</button></div></section>` },
 
-fim: () => { const r = S.r, g = r.venceu === 'grupo', v = r.imp.length > 1; return `<section class="tela">${topo('Resultado')}
-<div class="meio" style="justify-content:start"><h1>${g ? 'O grupo venceu!' : v ? 'Os impostores venceram!' : 'O impostor venceu!'}</h1>${fila()}
+empate: () => { const r = S.r; return `<section class="tela">${topo('Empate')}
+<div><h1>Deu empate</h1><p style="margin-top:8px">Conversem e escolham juntos quem acusar.</p></div>${grade('marca', r.empate, r.marca)}
+<div class="pe"><button class="ir" data-a="acusa" ${r.marca == null ? 'disabled' : ''}>Acusar</button><button class="claro" data-a="semacordo">Sem acordo, o impostor escapa</button></div></section>` },
+
+fim: () => { const r = S.r, v = r.imp.length > 1, g = r.venceu === 'pego' || r.venceu === 'errou';
+  const como = { pego: () => `${nome(r.acusado)} foi acusado e era impostor.`, livre: () => r.acusado == null ? 'O grupo não chegou a um acordo.' : `O grupo acusou ${nome(r.acusado)}, que era inocente.`,
+    chutou: () => `${nome(r.chute)} acertou a palavra durante a roda.`, errou: () => `${nome(r.chute)} tentou adivinhar e errou.` }[r.venceu]();
+  return `<section class="tela">${topo('Resultado')}
+<div class="meio" style="justify-content:start"><h1>${g ? 'O grupo venceu!' : v ? 'Os impostores venceram!' : 'O impostor venceu!'}</h1><p>${esc(como)}</p>${fila(r.imp)}
 <div class="painel"><p>A palavra era</p><div class="palavra">${esc(r.palavra)}</div><p class="nota">${esc(r.tema)}</p></div>
-<div class="painel"><h2>Placar</h2><ol class="placar">${S.jogadores.map((j, i) => [nome(i), j.pontos]).sort((a, b) => b[1] - a[1]).map(([n, p]) => `<li><span>${esc(n)}</span><span>${p}</span></li>`).join('')}</ol><p class="nota">Vitória do grupo vale 1 ponto para cada um. Vitória do impostor vale 2.</p></div></div>
-<div class="pe"><button class="ir" data-a="comeca">Próxima rodada</button><button class="leve" data-a="muda">Mudar tema ou jogadores</button></div></section>` },
+<div class="painel"><h2>Placar</h2><ol class="placar">${ranking().map(x => linhaPlacar(x, r.ganhos[x.i])).join('')}</ol></div></div>
+<div class="pe"><button class="ir" data-a="comeca">Próxima rodada</button><button class="claro" data-a="podio">Encerrar e ver o pódio</button><button class="leve" data-a="muda">Mudar tema ou jogadores</button></div></section>` },
+
+podio: () => { const l = ranking(), tres = l.slice(0, 3); return `<section class="tela">${topo('Pódio')}
+<div class="meio" style="justify-content:start"><h1>${l.filter(x => x.lugar === 1).length > 1 ? 'Empate no topo!' : `${esc(nome(l[0].i))} venceu!`}</h1>
+<div class="podio">${[1, 0, 2].map(k => tres[k]).map(x => `<div class="l${x.lugar}">${boneco(x.i)}<b>${esc(nome(x.i))}</b><span><strong>${x.lugar}º</strong>${pts(x.pontos)}</span></div>`).join('')}</div>
+${l.length > 3 ? `<div class="painel"><ol class="placar">${l.slice(3).map(x => linhaPlacar(x)).join('')}</ol></div>` : ''}</div>
+<div class="pe"><button class="ir" data-a="denovo">Novo jogo, placar zerado</button><button class="leve" data-a="saiu">Voltar ao início</button></div></section>` },
 };
 const topo = t => `<div class="topo"><h2>${esc(t)}</h2><button class="ic" data-a="sair" aria-label="Sair da partida">${ic('x')}</button></div>`;
-const fila = () => `<div class="fila">${S.r.imp.map(i => `<div>${boneco(i, true)}${esc(nome(i))}</div>`).join('')}</div>`;
+const pts = n => `${n} ${n === 1 ? 'ponto' : 'pontos'}`;
+const ranking = () => S.jogadores.map((j, i) => ({ i, pontos: j.pontos, lugar: 1 + S.jogadores.filter(o => o.pontos > j.pontos).length })).sort((a, b) => b.pontos - a.pontos || a.i - b.i);
+const linhaPlacar = (x, mais) => `<li><span>${x.lugar}º ${esc(nome(x.i))}</span><span>${mais ? `<em>+${mais}</em> ` : ''}${x.pontos}</span></li>`;
+const grade = (acao, quem, marcado) => `<div class="votos">${quem.map(i => `<button data-a="${acao}" data-v="${i}" aria-pressed="${marcado === i}">${boneco(i)}${esc(nome(i))}</button>`).join('')}</div>`;
+const fila = l => `<div class="fila">${l.map(i => `<div>${boneco(i, true)}${esc(nome(i))}</div>`).join('')}</div>`;
 const frente = i => `${boneco(i)}<div class="palavra">Segure para ver</div><p>Só ${esc(nome(i))} pode olhar.</p>`;
 const verso = i => { const r = S.r;
   if (!r.imp.includes(i)) return `<p>A palavra é</p><div class="palavra">${esc(r.palavra)}</div><p>Tema: ${esc(r.tema)}</p>`;
@@ -140,16 +160,25 @@ function novaRodada() {
   if (!livres.length) { const ultima = usadas.at(-1); usadas = []; livres = t.palavras.filter(w => w.p !== ultima) }
   const w = livres[sorteia(livres.length)], n = S.jogadores.length;
   S.usadas[t.id] = [...usadas, w.p];
-  S.r = { palavra: w.p, dica: w.d || '', tema: t.nome, imp: embaralha([...Array(n).keys()]).slice(0, Math.min(S.impostores, maxImp())).sort((a, b) => a - b),
-    primeiro: sorteia(n), ordem: n, vez: 0, votos: [], fim: 0, resta: S.tempo * 60000, venceu: '' };
+  S.r = { v: 2, palavra: w.p, dica: w.d || '', tema: t.nome, imp: embaralha([...Array(n).keys()]).slice(0, Math.min(S.impostores, maxImp())).sort((a, b) => a - b),
+    primeiro: sorteia(n), ordem: n, vez: 0, votos: [], marca: null, chute: null, acusado: null, empate: [], ganhos: [], fim: 0, resta: S.tempo * 60000, venceu: '' };
   mostra('passa');
 }
-function termina(v) {
+// Pontos: impostor pego = 1 para cada um do grupo, mais 1 para quem votou em um impostor.
+// Impostor escapou = 3 para ele, e 1 para quem do grupo votou certo.
+// Impostor acertou a palavra na roda = 3 para ele. Errou o chute = 1 para cada um do grupo.
+function termina(v) { // v: pego, livre, chutou ou errou
   const r = S.r; if (r.venceu) return;
   r.venceu = v;
-  S.jogadores.forEach((j, i) => { const mau = r.imp.includes(i); if (v === 'grupo' ? !mau : mau) j.pontos += v === 'grupo' ? 1 : 2 });
+  r.ganhos = S.jogadores.map((_, i) => {
+    if (r.imp.includes(i)) return v === 'livre' || v === 'chutou' ? 3 : 0;
+    return (v === 'pego' || v === 'errou' ? 1 : 0) + (r.imp.includes(r.votos[i]) ? 1 : 0);
+  });
+  S.jogadores.forEach((j, i) => j.pontos += r.ganhos[i]);
   mostra('fim');
 }
+function acusa(i) { S.r.acusado = i; termina(S.r.imp.includes(i) ? 'pego' : 'livre') }
+const zera = () => { S.r = null; S.jogadores.forEach(j => j.pontos = 0) };
 
 // ---------- caixas ----------
 const abreCaixa = h => { caixa.innerHTML = h; if (!caixa.open) caixa.showModal() };
@@ -165,35 +194,46 @@ caixa.addEventListener('submit', e => {
   if (!n) return $('#t-erro').textContent = 'Dê um nome ao tema.';
   if (palavras.length < MIN_PALAVRAS) return $('#t-erro').textContent = `Faltam ${MIN_PALAVRAS - palavras.length} palavras diferentes.`;
   if (id) Object.assign(S.meus.find(t => t.id === id), { nome: n, palavras });
-  else { const novo = 'meu-' + Date.now(); S.meus.unshift({ id: novo, nome: n, palavras }); S.um = novo; if (S.modo === 'varios') S.varios.push(novo) }
+  else { const novo = 'meu-' + Date.now(); S.meus.unshift({ id: novo, nome: n, palavras }); S.um = novo }
   caixa.close(); mostra('preparo', false);
 });
 
 // ---------- ações ----------
 const A = {
-  inicio: () => mostra('inicio'), preparo: () => mostra('preparo'), continua: () => mostra(S.r.tela || 'passa'),
-  regras: () => abreCaixa(`<div class="c"><h2>Como jogar</h2><ol><li>Escolha os jogadores e os temas.</li><li>Passe o celular. Cada um segura a carta para ver a palavra em segredo. O impostor não recebe a palavra.</li><li>Em roda, cada um diz uma palavra ligada ao segredo. Nem óbvia demais, para não ajudar o impostor, nem estranha demais, para não virar suspeito.</li><li>Conversem e votem em quem está blefando.</li><li>Se o impostor for pego, ele ainda vence se adivinhar a palavra.</li></ol><button class="ir" data-a="fechacaixa">Entendi</button></div>`),
+  inicio: () => mostra('inicio'), preparo: () => { zera(); mostra('preparo') }, continua: () => mostra(S.r.tela || 'passa'),
+  regras: () => abreCaixa(`<div class="c"><h2>Como jogar</h2><ol><li>Escolha os jogadores e os temas.</li><li>Passe o celular. Cada um segura a carta para ver a palavra em segredo. O impostor não recebe a palavra.</li><li>Em roda, cada um diz uma palavra ligada ao segredo. Nem óbvia demais, para não ajudar o impostor, nem estranha demais, para não virar suspeito.</li><li>Enquanto a roda estiver rolando, o impostor pode se revelar e chutar a palavra, uma única vez. Acertou, venceu. Errou, perdeu.</li><li>Na votação, cada um vota em segredo. O mais votado é acusado. Se for impostor, o grupo vence na hora. Com mais de um impostor, basta pegar um.</li></ol><h2>Pontos</h2><ol><li>Impostor pego: 1 ponto para cada um do grupo, e mais 1 para quem votou nele.</li><li>Impostor escapou: 3 pontos para ele, e 1 para quem votou certo.</li><li>Impostor acertou a palavra: 3 pontos para ele.</li><li>Impostor errou o chute: 1 ponto para cada um do grupo.</li></ol><button class="ir" data-a="fechacaixa">Entendi</button></div>`),
   fechacaixa: () => caixa.close(),
   mais: () => { const id = Math.max(...S.jogadores.map(j => j.id)) + 1; S.r = null; S.jogadores.push({ id, nome: '', pontos: 0 }); mostra('preparo', false); $(`#nome-${id}`).focus() },
   tira: v => { S.r = null; S.jogadores = S.jogadores.filter(j => j.id !== +v); mostra('preparo', false) },
   modo: v => { S.modo = v; mostra('preparo', false) },
-  todos: () => { S.varios = temas().map(t => t.id); mostra('preparo', false) },
-  limpa: () => { S.varios = []; mostra('preparo', false) },
-  tema: v => { if (S.modo === 'um') S.um = v; else S.varios = S.varios.includes(v) ? S.varios.filter(x => x !== v) : [...S.varios, v]; mostra('preparo', false) },
+  todos: () => { S.fora = []; mostra('preparo', false) },
+  limpa: () => { S.fora = temas().map(t => t.id); mostra('preparo', false) },
+  tema: v => { if (S.modo === 'um') S.um = v; else S.fora = S.fora.includes(v) ? S.fora.filter(x => x !== v) : [...S.fora, v]; mostra('preparo', false) },
   cria: () => editor(), edita: v => editor(S.meus.find(t => t.id === v)),
-  apaga: v => { S.meus = S.meus.filter(t => t.id !== v); S.varios = S.varios.filter(x => x !== v); if (S.um === v) S.um = 'biblia'; delete S.usadas[v]; caixa.close(); mostra('preparo', false) },
+  apaga: v => { S.meus = S.meus.filter(t => t.id !== v); S.fora = S.fora.filter(x => x !== v); if (S.um === v) S.um = 'biblia'; delete S.usadas[v]; caixa.close(); mostra('preparo', false) },
   imp: v => { S.impostores = +v; mostra('preparo', false) }, dica: v => { S.dica = v; mostra('preparo', false) }, tempo: v => { S.tempo = +v; mostra('preparo', false) },
   comeca: () => { try { som ??= new AudioContext(); som.resume() } catch {} novaRodada() },
   proximo: () => { const r = S.r; if (++r.vez < r.ordem) mostra('passa'); else { r.vez = r.ordem - 1; r.fim = S.tempo ? Date.now() + r.resta : 0; mostra('conversa') } },
   pausa: () => { const r = S.r; if (r.fim) { r.resta = resta(); r.fim = 0 } else r.fim = Date.now() + r.resta; mostra('conversa', false) },
   votar: () => { const r = S.r; r.resta = resta(); r.fim = 0; mostra('voto') },
   novapalavra: () => novaRodada(),
-  suspeito: v => { const r = S.r; v = +v; if (r.votos.includes(v)) r.votos = r.votos.filter(x => x !== v); else r.votos = [...r.votos, v].slice(-r.imp.length); mostra('voto', false) },
-  revela: () => S.r.votos.every(v => S.r.imp.includes(v)) ? mostra('chance') : termina('imp'),
-  fecha: v => termina(v),
+  chutar: () => { const r = S.r; r.resta = resta(); r.fim = 0; r.chute = null; mostra('chute') },
+  volta: () => { const r = S.r; r.fim = S.tempo ? Date.now() + r.resta : 0; mostra('conversa') },
+  chuta: v => { v = +v; abreCaixa(`<div class="c"><h2>${esc(nome(v))} é o impostor?</h2><p>Confirme só se ${esc(nome(v))} quer mesmo se revelar e chutar a palavra.</p><button class="ir" data-a="chutaja" data-v="${v}">Sim, vou chutar</button><button class="claro" data-a="fechacaixa">Cancelar</button></div>`) },
+  chutaja: v => { v = +v; if (S.r.imp.includes(v)) { caixa.close(); S.r.chute = v; mostra('chute') } else abreCaixa(`<div class="c"><h2>${esc(nome(v))} não é impostor</h2><p>O chute não vale. A roda continua.</p><button class="ir" data-a="naovale">Voltar para a roda</button></div>`) },
+  naovale: () => { caixa.close(); A.volta() },
+  julga: v => termina(v),
+  marca: v => { const r = S.r; r.marca = r.marca === +v ? null : +v; mostra(onde, false) },
+  confirma: () => { const r = S.r; r.votos.push(r.marca); r.marca = null;
+    if (r.votos.length < r.ordem) return mostra('voto');
+    const c = S.jogadores.map((_, i) => r.votos.filter(x => x === i).length), m = Math.max(...c);
+    r.empate = c.flatMap((x, i) => x === m ? [i] : []);
+    r.empate.length > 1 ? mostra('empate') : acusa(r.empate[0]) },
+  acusa: () => acusa(S.r.marca), semacordo: () => termina('livre'),
+  podio: () => mostra('podio'), denovo: () => { zera(); mostra('preparo') },
   muda: () => { S.r = null; mostra('preparo') },
   sair: () => abreCaixa(`<div class="c"><h2>Sair da partida?</h2><p>A rodada fica guardada e você pode continuar depois.</p><button class="ir" data-a="fechacaixa">Continuar jogando</button><button class="claro" data-a="saiu">Sair</button></div>`),
-  saiu: () => { caixa.close(); if (S.r?.fim) { S.r.resta = resta(); S.r.fim = 0 } if (S.r?.venceu) S.r = null; mostra('inicio') },
+  saiu: () => { caixa.close(); if (S.r?.fim) { S.r.resta = resta(); S.r.fim = 0 } if (onde === 'podio') zera(); mostra('inicio') },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a](b.dataset.v) });
 document.addEventListener('input', e => { const id = e.target.dataset?.nome; if (id) { S.jogadores.find(j => j.id === +id).nome = e.target.value; salva() } });

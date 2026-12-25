@@ -50,6 +50,7 @@ textarea{min-height:170px;resize:vertical;line-height:1.5}
 .tema[aria-pressed=true]{background:var(--sol);color:var(--tinta)}
 .tema small{font-weight:700;font-size:14px;opacity:.85}
 .edita{position:absolute;right:2px;top:2px}
+.tema[aria-pressed=true]+.edita{color:var(--tinta)}
 .tema.novo{background:var(--papel);color:var(--tinta)}
 .linha{display:flex;gap:10px}.linha>*{flex:1}
 
@@ -80,3 +81,12 @@ dialog .claro{background:#f2e2d0}
 .erro{color:#b01c0c;font-weight:800}
 @media(min-height:900px) and (min-width:600px){.tela{padding-top:32px}}
 @media(prefers-reduced-motion:no-preference){.meio>*{animation:sobe .25s ease-out}@keyframes sobe{from{transform:translateY(12px)}}}
+.placar em{font-style:normal;color:#b01c0c;margin-right:8px}
+.podio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end;padding-top:8px}
+.podio div{display:grid;justify-items:center}
+.podio svg{width:min(100%,92px);height:auto;aspect-ratio:100/112}
+.podio b{padding:8px 4px;width:100%;background:var(--tinta);border-radius:14px 14px 0 0;overflow-wrap:anywhere;line-height:1.15}
+.podio span{width:100%;background:var(--escuro);border-radius:0 0 14px 14px;display:grid;align-content:center;justify-items:center;height:76px}
+.podio strong{font-size:34px;line-height:1}
+.podio .l1 span{height:168px;background:var(--sol);color:var(--tinta)}.podio .l2 span{height:118px}
+dialog ol+h2{margin-top:4px}
