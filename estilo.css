@@ -90,3 +90,4 @@ dialog .claro{background:#f2e2d0}
 .podio strong{font-size:34px;line-height:1}
 .podio .l1 span{height:168px;background:var(--sol);color:var(--tinta)}.podio .l2 span{height:118px}
 dialog ol+h2{margin-top:4px}
+.votou span{overflow-wrap:anywhere}.votou span+span{text-align:right}.votou small{display:block;color:#b01c0c;font-size:14px;line-height:1.1}

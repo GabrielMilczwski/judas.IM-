@@ -89,7 +89,8 @@ fim: () => { const r = S.r, v = r.imp.length > 1, g = r.venceu === 'pego' || r.v
   return `<section class="tela">${topo('Resultado')}
 <div class="meio" style="justify-content:start"><h1>${g ? 'O grupo venceu!' : v ? 'Os impostores venceram!' : 'O impostor venceu!'}</h1><p>${esc(como)}</p>${fila(r.imp)}
 <div class="painel"><p>A palavra era</p><div class="palavra">${esc(r.palavra)}</div><p class="nota">${esc(r.tema)}</p></div>
-<div class="painel"><h2>Placar</h2><ol class="placar">${ranking().map(x => linhaPlacar(x, r.ganhos[x.i])).join('')}</ol></div></div>
+<div class="painel"><h2>Placar</h2><ol class="placar">${ranking().map(x => linhaPlacar(x, r.ganhos[x.i])).join('')}</ol></div>
+${r.votos.length ? `<div class="painel"><h2>Quem votou em quem</h2><ol class="placar votou">${r.votos.map((v, i) => `<li><span>${esc(nome(i))}</span><span>${esc(nome(v))}${r.imp.includes(v) ? '<small>impostor</small>' : ''}</span></li>`).join('')}</ol></div>` : ''}</div>
 <div class="pe"><button class="ir" data-a="comeca">Próxima rodada</button><button class="claro" data-a="podio">Encerrar e ver o pódio</button><button class="leve" data-a="muda">Mudar tema ou jogadores</button></div></section>` },
 
 podio: () => { const l = ranking(), tres = l.slice(0, 3); return `<section class="tela">${topo('Pódio')}
